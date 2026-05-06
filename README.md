@@ -15,27 +15,43 @@
 - Админ-панель: водители, ожидающие одобрения ТС, парк, бронирования, тарифы, ЭЗС, аналитика (Chart.js + Leaflet.heat), inbox чатов
 - Симуляция движения занятой машины по реальной геометрии OSRM
 - Жёлто-белая тема (Я.Такси-стиль) + переключатель тёмной
-- PWA (манифест + service-worker), Docker / docker-compose
+- PWA (манифест + service-worker)
 
 ## Стек
-- Backend: Node.js 18+, Express, Sequelize, MySQL 8, JWT, bcrypt, helmet, rate-limit
+- Backend: Node.js 18+, Express, Sequelize, **SQLite** (по умолчанию) / MySQL, JWT, bcrypt, helmet, rate-limit
 - Frontend: HTML5/CSS3 (Bootstrap 5) + Vanilla ES6, Leaflet + leaflet.heat, Chart.js
 - API: Nominatim (геокодинг), OSRM (`/route/v1/driving?overview=full&geometries=geojson`)
 
-## Запуск через Docker
-```bash
-docker compose up --build
-# приложение: http://localhost:3000
-```
+## Быстрый запуск (один клик, без Docker)
+Требования: только Node.js 18+ ([скачать LTS](https://nodejs.org/)). БД — SQLite в файле `data/ecotaxi.sqlite`.
 
-## Локальный запуск
+- **Windows:** двойной клик по `start.bat`
+- **Linux/macOS:** `chmod +x start.sh && ./start.sh`
+
+При первом запуске поставятся зависимости и заполнится тестовая БД. Потом откроется http://localhost:3000.
+
+Подробности — в [QUICKSTART.md](QUICKSTART.md).
+
+## Ручной запуск
 ```bash
 npm install
-cp .env.example .env  # отредактируйте при необходимости
-# Запустить MySQL отдельно (порт 3306)
-npm run seed
+cp .env.example .env
+npm run seed     # создаст data/ecotaxi.sqlite
 npm start
+# http://localhost:3000
 ```
+
+## Использование MySQL вместо SQLite
+В `.env`:
+```
+DB_DIALECT=mysql
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=...
+DB_NAME=ecotaxi
+DB_PORT=3306
+```
+Создайте пустую БД `ecotaxi` и выполните `npm run seed && npm start`.
 
 ## Тестовые аккаунты (после `npm run seed`)
 | Роль                  | Email                | Пароль     |
