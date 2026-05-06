@@ -1,491 +1,543 @@
-// admin.js — логика админ-панели.
+/* EcoTaxi v2 — admin dashboard */
 (function () {
-  let sohChart, popularChart, statusChart, heatmap, heatmapTiles;
-  let currentEditContext = null;
+  const tabs = ['drivers', 'fleet', 'stations', 'bookings', 'tariffs', 'analytics', 'chats'];
 
-  function escape(s) {
-    return Notifications.escapeHtml(s || '');
-  }
-
-  function statusBadge(s) {
-    const map = {
-      available: 'bg-success',
-      booked: 'bg-info',
-      charging: 'bg-warning text-dark',
-      maintenance: 'bg-secondary',
-    };
-    return `<span class="badge ${map[s] || 'bg-secondary'}">${s}</span>`;
-  }
-  function socBadge(soc) {
-    if (soc > 50) return `<span class="badge badge-soc-high">${soc}%</span>`;
-    if (soc >= 30) return `<span class="badge badge-soc-mid">${soc}%</span>`;
-    if (soc >= 15) return `<span class="badge badge-soc-low">${soc}%</span>`;
-    return `<span class="badge badge-soc-critical">${soc}%</span>`;
-  }
-  function bookingStatus(s) {
-    const map = { active: 'bg-info', completed: 'bg-success', cancelled: 'bg-secondary' };
-    return `<span class="badge ${map[s] || 'bg-secondary'}">${s}</span>`;
-  }
-
-  // ---------- Парк ----------
-  let cachedTariffs = [];
-  async function loadTariffsCache() {
-    const { ok, data } = await Auth.fetch('/api/tariffs');
-    cachedTariffs = ok ? data : [];
-  }
-
-  async function loadFleet() {
-    const { ok, data } = await Auth.fetch('/api/cars?status=available&min_soc=0');
-    // нам нужны все машины, а не только available — попробуем без фильтра status
-    const all = await Auth.fetch('/api/cars?min_soc=0');
-    const list = all.ok ? all.data : ok ? data : [];
-    const tbody = document.getElementById('carsTable');
-    tbody.innerHTML = list
-      .map(
-        (c) => `<tr data-car-id="${c.id}" style="cursor:pointer">
-        <td>${escape(c.model)}</td>
-        <td>${escape(c.license_plate)}</td>
-        <td>${socBadge(c.soc_level)}</td>
-        <td>${c.battery_health}%</td>
-        <td>${statusBadge(c.status)}</td>
-        <td class="small">${Number(c.lat).toFixed(4)}, ${Number(c.lon).toFixed(4)}</td>
-        <td>
-          <button class="btn btn-sm btn-outline-light" data-edit-car="${c.id}"><i class="bi bi-pencil"></i></button>
-          <button class="btn btn-sm btn-outline-danger" data-delete-car="${c.id}"><i class="bi bi-trash"></i></button>
-        </td>
-      </tr>`
-      )
-      .join('');
-
-    tbody.querySelectorAll('tr').forEach((row) => {
-      row.addEventListener('click', (e) => {
-        if (e.target.closest('button')) return;
-        const id = row.getAttribute('data-car-id');
-        loadSohChart(id);
-      });
+  function showTab(tab) {
+    tabs.forEach((t) => {
+      document.getElementById('tab-' + t).style.display = t === tab ? 'block' : 'none';
     });
-    tbody.querySelectorAll('[data-edit-car]').forEach((btn) => {
-      btn.addEventListener('click', () => editCar(btn.getAttribute('data-edit-car'), list));
+    document.querySelectorAll('#adminTabs .nav-link').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tab === tab);
     });
-    tbody.querySelectorAll('[data-delete-car]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        if (!confirm('Удалить машину?')) return;
-        const id = btn.getAttribute('data-delete-car');
-        const { ok, data } = await Auth.fetch('/api/cars/' + id, { method: 'DELETE' });
-        if (ok) {
-          Notifications.show('Машина удалена');
-          loadFleet();
-        } else Notifications.show((data && data.error) || 'Ошибка', 'danger');
-      });
-    });
+    if (tab === 'drivers') renderDrivers();
+    if (tab === 'fleet') renderFleet();
+    if (tab === 'stations') renderStations();
+    if (tab === 'bookings') renderBookings();
+    if (tab === 'tariffs') renderTariffs();
+    if (tab === 'analytics') renderAnalytics();
+    if (tab === 'chats') renderChats();
   }
 
-  async function loadSohChart(carId) {
-    const { ok, data } = await Auth.fetch(`/api/admin/battery-health/${carId}`);
-    if (!ok) return;
-    const ctx = document.getElementById('sohChart');
-    if (sohChart) sohChart.destroy();
-    sohChart = new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: data.points.map((p) => p.date),
-        datasets: [
-          {
-            label: `SOH ${data.model} (${data.plate})`,
-            data: data.points.map((p) => p.soh),
-            borderColor: '#00b4d8',
-            backgroundColor: 'rgba(0,180,216,0.2)',
-            fill: true,
-            tension: 0.3,
-          },
-        ],
-      },
-      options: {
-        scales: { y: { min: 60, max: 100, ticks: { color: '#cbd5e1' } }, x: { ticks: { color: '#cbd5e1' } } },
-        plugins: { legend: { labels: { color: '#cbd5e1' } } },
-      },
-    });
-    document.getElementById('sohHint').textContent = `Машина: ${data.model} (${data.plate})`;
-  }
+  document.querySelectorAll('#adminTabs .nav-link').forEach((b) =>
+    b.addEventListener('click', () => showTab(b.dataset.tab))
+  );
 
-  function editCar(id, list) {
-    const car = list.find((c) => String(c.id) === String(id));
-    if (!car) return;
-    openEditModal(
-      'Редактирование машины',
-      [
-        { name: 'model', label: 'Модель', value: car.model },
-        { name: 'license_plate', label: 'Госномер', value: car.license_plate },
-        { name: 'soc_level', label: 'SoC, %', type: 'number', value: car.soc_level },
-        { name: 'battery_capacity_kwh', label: 'Ёмкость, кВтч', type: 'number', step: '0.1', value: car.battery_capacity_kwh },
-        { name: 'battery_health', label: 'SOH, %', type: 'number', value: car.battery_health },
-        {
-          name: 'status',
-          label: 'Статус',
-          type: 'select',
-          options: ['available', 'booked', 'charging', 'maintenance'],
-          value: car.status,
-        },
-        { name: 'lat', label: 'Lat', type: 'number', step: '0.0001', value: car.lat },
-        { name: 'lon', label: 'Lon', type: 'number', step: '0.0001', value: car.lon },
-        {
-          name: 'tariff_id',
-          label: 'Тариф',
-          type: 'select',
-          options: cachedTariffs.map((t) => ({ value: t.id, label: t.name })),
-          value: car.tariff_id,
-        },
-      ],
-      async (values) => {
-        const { ok, data } = await Auth.fetch('/api/cars/' + car.id, { method: 'PUT', body: values });
-        if (!ok) {
-          Notifications.show((data && data.error) || 'Ошибка', 'danger');
-          return false;
-        }
-        Notifications.show('Сохранено');
-        loadFleet();
-        return true;
-      }
-    );
-  }
-
-  function addCar() {
-    openEditModal(
-      'Добавить машину',
-      [
-        { name: 'model', label: 'Модель' },
-        { name: 'license_plate', label: 'Госномер' },
-        { name: 'soc_level', label: 'SoC, %', type: 'number', value: 100 },
-        { name: 'battery_capacity_kwh', label: 'Ёмкость, кВтч', type: 'number', step: '0.1', value: 60 },
-        { name: 'battery_health', label: 'SOH, %', type: 'number', value: 100 },
-        {
-          name: 'status',
-          label: 'Статус',
-          type: 'select',
-          options: ['available', 'booked', 'charging', 'maintenance'],
-          value: 'available',
-        },
-        { name: 'lat', label: 'Lat', type: 'number', step: '0.0001', value: 53.9006 },
-        { name: 'lon', label: 'Lon', type: 'number', step: '0.0001', value: 27.559 },
-        {
-          name: 'tariff_id',
-          label: 'Тариф',
-          type: 'select',
-          options: cachedTariffs.map((t) => ({ value: t.id, label: t.name })),
-          value: cachedTariffs[0]?.id,
-        },
-      ],
-      async (values) => {
-        const { ok, data } = await Auth.fetch('/api/cars', { method: 'POST', body: values });
-        if (!ok) {
-          Notifications.show((data && data.error) || 'Ошибка', 'danger');
-          return false;
-        }
-        Notifications.show('Машина добавлена');
-        loadFleet();
-        return true;
-      }
-    );
-  }
-
-  // ---------- Бронирования ----------
-  async function loadBookings() {
-    const status = document.getElementById('bookingStatusFilter').value;
-    const url = '/api/bookings/all' + (status ? '?status=' + encodeURIComponent(status) : '');
-    const { ok, data } = await Auth.fetch(url);
-    const tbody = document.getElementById('bookingsTable');
-    if (!ok) {
-      tbody.innerHTML = '<tr><td colspan="7" class="text-danger">Ошибка</td></tr>';
-      return;
-    }
-    tbody.innerHTML = data
-      .map(
-        (b) => `<tr>
-        <td>#${b.id}</td>
-        <td>${escape(b.user ? b.user.full_name : '—')}<br><small class="text-secondary">${escape(b.user ? b.user.email : '')}</small></td>
-        <td>${escape(b.car ? b.car.model : '—')}<br><small class="text-secondary">${escape(b.car ? b.car.license_plate : '')}</small></td>
-        <td class="small">${escape(b.pickup_address || '')}<br>→ ${escape(b.destination_address || '')}</td>
-        <td>${bookingStatus(b.status)}</td>
-        <td>${Number(b.estimated_price || 0).toFixed(2)} BYN</td>
-        <td class="small">${new Date(b.created_at).toLocaleString('ru-RU')}</td>
-      </tr>`
-      )
-      .join('');
-  }
-
-  // ---------- Тарифы ----------
-  async function loadTariffs() {
-    const { ok, data } = await Auth.fetch('/api/tariffs');
-    if (!ok) return;
-    cachedTariffs = data;
-    const tbody = document.getElementById('tariffsTable');
-    tbody.innerHTML = data
-      .map(
-        (t) => `<tr>
-        <td>${escape(t.name)}</td>
-        <td>${Number(t.price_per_min).toFixed(2)}</td>
-        <td>${Number(t.price_per_km).toFixed(2)}</td>
-        <td class="small text-secondary">${escape(t.description || '')}</td>
-        <td>
-          <button class="btn btn-sm btn-outline-light" data-edit-tariff="${t.id}"><i class="bi bi-pencil"></i></button>
-          <button class="btn btn-sm btn-outline-danger" data-del-tariff="${t.id}"><i class="bi bi-trash"></i></button>
-        </td>
-      </tr>`
-      )
-      .join('');
-    tbody.querySelectorAll('[data-edit-tariff]').forEach((btn) => {
-      btn.addEventListener('click', () => editTariff(btn.getAttribute('data-edit-tariff'), data));
-    });
-    tbody.querySelectorAll('[data-del-tariff]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        if (!confirm('Удалить тариф?')) return;
-        const id = btn.getAttribute('data-del-tariff');
-        const { ok } = await Auth.fetch('/api/tariffs/' + id, { method: 'DELETE' });
-        if (ok) loadTariffs();
-      });
-    });
-  }
-  function editTariff(id, list) {
-    const t = list.find((x) => String(x.id) === String(id));
-    if (!t) return;
-    openEditModal(
-      'Редактирование тарифа',
-      [
-        { name: 'name', label: 'Название', value: t.name },
-        { name: 'price_per_min', label: 'BYN/мин', type: 'number', step: '0.01', value: t.price_per_min },
-        { name: 'price_per_km', label: 'BYN/км', type: 'number', step: '0.01', value: t.price_per_km },
-        { name: 'description', label: 'Описание', value: t.description },
-      ],
-      async (values) => {
-        const { ok } = await Auth.fetch('/api/tariffs/' + t.id, { method: 'PUT', body: values });
-        if (ok) {
-          Notifications.show('Сохранено');
-          loadTariffs();
-          return true;
-        }
-        return false;
-      }
-    );
-  }
-  function addTariff() {
-    openEditModal(
-      'Новый тариф',
-      [
-        { name: 'name', label: 'Название' },
-        { name: 'price_per_min', label: 'BYN/мин', type: 'number', step: '0.01' },
-        { name: 'price_per_km', label: 'BYN/км', type: 'number', step: '0.01' },
-        { name: 'description', label: 'Описание' },
-      ],
-      async (values) => {
-        const { ok } = await Auth.fetch('/api/tariffs', { method: 'POST', body: values });
-        if (ok) {
-          Notifications.show('Тариф создан');
-          loadTariffs();
-          return true;
-        }
-        return false;
-      }
-    );
-  }
-
-  // ---------- Станции ----------
-  async function loadStations() {
-    const { ok, data } = await Auth.fetch('/api/charging-stations');
-    if (!ok) return;
-    const tbody = document.getElementById('stationsTable');
-    tbody.innerHTML = data
-      .map(
-        (s) => `<tr>
-        <td>${escape(s.name)}</td>
-        <td class="small">${Number(s.lat).toFixed(4)}, ${Number(s.lon).toFixed(4)}</td>
-        <td>${s.charger_type === 'fast' ? 'Быстрая' : 'Стандарт'}</td>
-        <td>${s.available_slots}</td>
-        <td>
-          <button class="btn btn-sm btn-outline-danger" data-del-station="${s.id}"><i class="bi bi-trash"></i></button>
-        </td>
-      </tr>`
-      )
-      .join('');
-    tbody.querySelectorAll('[data-del-station]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        if (!confirm('Удалить станцию?')) return;
-        const id = btn.getAttribute('data-del-station');
-        const { ok } = await Auth.fetch('/api/charging-stations/' + id, { method: 'DELETE' });
-        if (ok) loadStations();
-      });
-    });
-  }
-  function addStation() {
-    openEditModal(
-      'Новая зарядная станция',
-      [
-        { name: 'name', label: 'Название' },
-        { name: 'lat', label: 'Lat', type: 'number', step: '0.0001', value: 53.9 },
-        { name: 'lon', label: 'Lon', type: 'number', step: '0.0001', value: 27.55 },
-        { name: 'available_slots', label: 'Слотов', type: 'number', value: 4 },
-        { name: 'charger_type', label: 'Тип', type: 'select', options: ['standard', 'fast'], value: 'fast' },
-      ],
-      async (values) => {
-        const { ok } = await Auth.fetch('/api/charging-stations', { method: 'POST', body: values });
-        if (ok) {
-          Notifications.show('Станция добавлена');
-          loadStations();
-          return true;
-        }
-        return false;
-      }
-    );
-  }
-
-  // ---------- Аналитика ----------
-  async function loadAnalytics() {
-    const [statsRes, popularRes, fleetRes, heatRes] = await Promise.all([
-      Auth.fetch('/api/admin/stats'),
-      Auth.fetch('/api/admin/popular-routes'),
-      Auth.fetch('/api/cars?min_soc=0'),
-      Auth.fetch('/api/admin/heatmap-data'),
-    ]);
-    if (statsRes.ok) {
-      const s = statsRes.data;
-      document.getElementById('statsCards').innerHTML = `
-        ${statCard('Всего машин', s.totalCars, 'bi-car-front-fill', 'success')}
-        ${statCard('Активных броней', s.activeBookings, 'bi-bookmark-fill', 'info')}
-        ${statCard('Среднее SoC', s.avgSoc + '%', 'bi-battery-half', 'warning')}
-        ${statCard('CO₂ сэкономлено', s.totalCo2Saved + ' кг', 'bi-tree-fill', 'success')}
-        ${statCard('Пользователей', s.totalUsers, 'bi-people-fill', 'primary')}
+  // ===== Водители =====
+  async function renderDrivers() {
+    const root = document.getElementById('tab-drivers');
+    root.innerHTML = '<div class="muted">Загрузка…</div>';
+    try {
+      const list = await EcoAPI.get('/api/admin/drivers');
+      const onShift = list.filter((d) => d.is_on_shift).length;
+      root.innerHTML = `
+        <div class="d-flex justify-content-between mb-2 align-items-center">
+          <div>
+            Всего водителей: <strong>${list.length}</strong> ·
+            На смене: <strong class="text-success">${onShift}</strong>
+          </div>
+          <button class="btn btn-sm btn-danger" onclick="EcoAdmin.removeLowBattery()">⚡ Снять всех с SoC&lt;15%</button>
+        </div>
+        <div class="table-responsive"><table class="table table-striped table-hover">
+          <thead><tr>
+            <th>ID</th><th>ФИО</th><th>Email/Телефон</th><th>Удост.</th>
+            <th>ТС</th><th>SoC</th><th>Смена</th><th></th>
+          </tr></thead>
+          <tbody>
+            ${list
+              .map((d) => {
+                const car = d.car;
+                const soc = car?.soc_level ?? null;
+                const lowSoc = soc !== null && Number(soc) < 20;
+                return `
+                <tr ${lowSoc ? 'class="table-danger"' : ''}>
+                  <td>${d.id}</td>
+                  <td>${escapeHtml(d.full_name)}</td>
+                  <td class="small">${escapeHtml(d.email)}<br>${escapeHtml(d.phone || '')}</td>
+                  <td class="small">${escapeHtml(d.driver_license || '—')}</td>
+                  <td>${car ? `${escapeHtml(car.model)}<br><span class="muted small">${escapeHtml(car.license_plate)} ${car.is_approved ? '' : '<em>(не одобрено)</em>'}</span>` : '<span class="muted">нет</span>'}</td>
+                  <td>${soc !== null ? renderSocBar(soc) : '—'}</td>
+                  <td>${d.is_on_shift ? '<span class="badge bg-success">На смене</span>' : '<span class="badge bg-secondary">Не на смене</span>'}</td>
+                  <td>
+                    ${d.is_on_shift ? `<button class="btn btn-sm ${lowSoc ? 'btn-danger' : 'btn-secondary'}" onclick="EcoAdmin.removeFromShift(${d.id})">Снять с рейса</button>` : ''}
+                  </td>
+                </tr>`;
+              })
+              .join('')}
+          </tbody>
+        </table></div>
       `;
+    } catch (e) {
+      root.innerHTML = '<div class="text-danger">' + e.message + '</div>';
     }
-    if (popularRes.ok) renderPopularChart(popularRes.data);
-    if (fleetRes.ok) renderStatusChart(fleetRes.data);
-    if (heatRes.ok) renderHeatmap(heatRes.data);
   }
 
-  function statCard(label, value, icon, color) {
-    return `<div class="col-md-4 col-lg">
-      <div class="card text-bg-${color} shadow">
-        <div class="card-body">
-          <div class="d-flex align-items-center">
-            <i class="bi ${icon} display-6 me-3"></i>
-            <div>
-              <div class="small">${label}</div>
-              <div class="fw-bold fs-4">${value}</div>
+  async function removeFromShift(driverId) {
+    const reason = prompt('Причина снятия с рейса:', 'низкий уровень заряда батареи');
+    if (reason === null) return;
+    try {
+      await EcoAPI.patch(`/api/admin/drivers/${driverId}/remove-from-shift`, { reason });
+      renderDrivers();
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+  async function removeLowBattery() {
+    if (!confirm('Снять всех водителей с заряда <15%?')) return;
+    try {
+      const res = await EcoAPI.post('/api/admin/drivers/remove-low-battery');
+      alert(`Снято с рейса: ${res.count}`);
+      renderDrivers();
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  // ===== Парк / ТС =====
+  async function renderFleet() {
+    const root = document.getElementById('tab-fleet');
+    root.innerHTML = '<div class="muted">Загрузка…</div>';
+    try {
+      const [pending, all] = await Promise.all([
+        EcoAPI.get('/api/admin/pending-vehicles'),
+        EcoAPI.get('/api/cars?status=&min_soc=0'),
+      ]);
+      root.innerHTML = `
+        <div class="card mb-3">
+          <div class="card-header">⏳ Ожидают одобрения (${pending.length})</div>
+          <div class="card-body">
+            ${pending.length ? `
+              <div class="table-responsive"><table class="table table-striped">
+                <thead><tr><th>ID</th><th>ТС</th><th>Водитель</th><th>SoC</th><th></th></tr></thead>
+                <tbody>${pending.map((c) => `
+                  <tr>
+                    <td>${c.id}</td>
+                    <td>${escapeHtml(c.model)} (${escapeHtml(c.license_plate)})<br>
+                      <span class="muted small">VIN: ${escapeHtml(c.vin || '—')} · ${escapeHtml(c.color || '')} ${c.year || ''}</span></td>
+                    <td>${escapeHtml(c.driver?.full_name || '—')}<br><span class="muted small">${escapeHtml(c.driver?.driver_license || '')}</span></td>
+                    <td>${c.soc_level}%</td>
+                    <td>
+                      <button class="btn btn-sm btn-success" onclick="EcoAdmin.approveCar(${c.id})">Одобрить</button>
+                      <button class="btn btn-sm btn-danger" onclick="EcoAdmin.rejectCar(${c.id})">Отклонить</button>
+                    </td>
+                  </tr>`).join('')}</tbody>
+              </table></div>` : '<div class="muted">Нет машин на одобрении.</div>'}
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">🚗 Весь парк (${all.length})</div>
+          <div class="card-body">
+            <div class="table-responsive"><table class="table table-striped table-hover">
+              <thead><tr>
+                <th>ID</th><th>Модель</th><th>Госномер</th><th>Тариф</th>
+                <th>SoC</th><th>SoH</th><th>Статус</th><th>Водитель</th><th></th>
+              </tr></thead>
+              <tbody>
+                ${all.map((c) => `
+                  <tr>
+                    <td>${c.id}</td>
+                    <td>${escapeHtml(c.model)}<br><span class="muted small">${escapeHtml(c.color || '')} ${c.year || ''}</span></td>
+                    <td>${escapeHtml(c.license_plate)}</td>
+                    <td>${escapeHtml(c.tariff?.name || '—')}</td>
+                    <td>${renderSocBar(c.soc_level)}</td>
+                    <td>${c.battery_health}%</td>
+                    <td>${escapeHtml(c.status)}</td>
+                    <td>${escapeHtml(c.driver?.full_name || '<span class="muted">парк</span>')}</td>
+                    <td>
+                      <button class="btn btn-sm btn-secondary" onclick="EcoAdmin.showHealth(${c.id})">SoH график</button>
+                    </td>
+                  </tr>`).join('')}
+              </tbody>
+            </table></div>
+            <div id="healthChartHost" class="mt-3"></div>
+          </div>
+        </div>
+      `;
+    } catch (e) {
+      root.innerHTML = '<div class="text-danger">' + e.message + '</div>';
+    }
+  }
+
+  async function approveCar(id) {
+    try {
+      await EcoAPI.patch(`/api/admin/cars/${id}/approve`);
+      renderFleet();
+    } catch (e) { alert(e.message); }
+  }
+  async function rejectCar(id) {
+    const reason = prompt('Причина отклонения:', 'не соответствует требованиям');
+    if (reason === null) return;
+    try {
+      await EcoAPI.patch(`/api/admin/cars/${id}/reject`, { reason });
+      renderFleet();
+    } catch (e) { alert(e.message); }
+  }
+  let healthChart = null;
+  async function showHealth(carId) {
+    try {
+      const data = await EcoAPI.get(`/api/admin/battery-health/${carId}`);
+      const host = document.getElementById('healthChartHost');
+      host.innerHTML = `<h6>SoH ${escapeHtml(data.model)} (${escapeHtml(data.plate)})</h6><canvas id="healthCanvas" height="80"></canvas>`;
+      if (healthChart) healthChart.destroy();
+      healthChart = new Chart(document.getElementById('healthCanvas'), {
+        type: 'line',
+        data: {
+          labels: data.points.map((p) => p.date),
+          datasets: [{ label: 'SoH %', data: data.points.map((p) => p.soh), borderColor: '#ffc107', tension: 0.25 }],
+        },
+        options: { scales: { y: { min: 60, max: 100 } } },
+      });
+    } catch (e) { alert(e.message); }
+  }
+
+  // ===== ЭЗС =====
+  async function renderStations() {
+    const root = document.getElementById('tab-stations');
+    root.innerHTML = '<div class="muted">Загрузка…</div>';
+    try {
+      const list = await EcoAPI.get('/api/charging-stations');
+      root.innerHTML = `
+        <div class="card">
+          <div class="card-header d-flex justify-content-between">
+            <span>Зарядные станции (${list.length})</span>
+            <button class="btn btn-sm btn-warning" onclick="EcoAdmin.addStation()">+ Добавить</button>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive"><table class="table table-striped">
+              <thead><tr><th>ID</th><th>Название</th><th>Адрес</th><th>Тип</th><th>Слотов</th><th>Мощность</th><th></th></tr></thead>
+              <tbody>${list.map((s) => `
+                <tr>
+                  <td>${s.id}</td><td>${escapeHtml(s.name)}</td>
+                  <td class="small">${escapeHtml(s.address || '')}</td>
+                  <td>${escapeHtml(s.charger_type || '—')}</td>
+                  <td>${s.available_slots}/${s.total_slots || s.available_slots}</td>
+                  <td>${s.power_kw || '—'} кВт</td>
+                  <td><button class="btn btn-sm btn-danger" onclick="EcoAdmin.delStation(${s.id})">×</button></td>
+                </tr>`).join('')}</tbody>
+            </table></div>
+          </div>
+        </div>
+      `;
+    } catch (e) {
+      root.innerHTML = '<div class="text-danger">' + e.message + '</div>';
+    }
+  }
+  async function addStation() {
+    const name = prompt('Название ЭЗС:'); if (!name) return;
+    const address = prompt('Адрес:'); if (!address) return;
+    const lat = Number(prompt('Широта (53.9006):')); if (!lat) return;
+    const lon = Number(prompt('Долгота (27.559):')); if (!lon) return;
+    const total_slots = Number(prompt('Слотов:', '4')) || 4;
+    const charger_type = (prompt('Тип (fast/standard):', 'standard') || 'standard').trim();
+    const power_kw = Number(prompt('Мощность кВт:', '50')) || 50;
+    try {
+      await EcoAPI.post('/api/charging-stations', { name, address, lat, lon, total_slots, available_slots: total_slots, charger_type, power_kw });
+      renderStations();
+    } catch (e) { alert(e.message); }
+  }
+  async function delStation(id) {
+    if (!confirm('Удалить ЭЗС?')) return;
+    try { await EcoAPI.del('/api/charging-stations/' + id); renderStations(); } catch (e) { alert(e.message); }
+  }
+
+  // ===== Бронирования =====
+  async function renderBookings() {
+    const root = document.getElementById('tab-bookings');
+    root.innerHTML = `
+      <div class="filter-row">
+        <div><label class="form-label">Статус</label>
+          <select id="bkStatus" class="form-select form-select-sm">
+            <option value="">Все</option>
+            <option value="active">Активные</option>
+            <option value="completed">Завершённые</option>
+            <option value="cancelled">Отменённые</option>
+          </select>
+        </div>
+        <div><label class="form-label">С даты</label><input type="date" id="bkFrom" class="form-control form-control-sm"></div>
+        <div><label class="form-label">По дату</label><input type="date" id="bkTo" class="form-control form-control-sm"></div>
+        <div><button class="btn btn-sm btn-warning" onclick="EcoAdmin.loadBookings()">Применить</button></div>
+      </div>
+      <div id="bookingsTable">Загрузка…</div>
+    `;
+    loadBookings();
+  }
+  async function loadBookings() {
+    const status = document.getElementById('bkStatus')?.value || '';
+    const from = document.getElementById('bkFrom')?.value || '';
+    const to = document.getElementById('bkTo')?.value || '';
+    const params = new URLSearchParams();
+    if (status) params.append('status', status);
+    if (from) params.append('from', from);
+    if (to) params.append('to', to);
+    try {
+      const list = await EcoAPI.get('/api/bookings/all?' + params.toString());
+      document.getElementById('bookingsTable').innerHTML = `
+        <div class="table-responsive"><table class="table table-striped">
+          <thead><tr>
+            <th>#</th><th>Дата</th><th>Пассажир</th><th>Водитель</th><th>Машина</th>
+            <th>Маршрут</th><th>Сумма</th><th>CO₂</th><th>Статус</th>
+          </tr></thead>
+          <tbody>${list.map((b) => `
+            <tr>
+              <td>${b.id}</td>
+              <td class="small">${formatTime(b.created_at)}</td>
+              <td>${escapeHtml(b.passenger?.full_name || '—')}</td>
+              <td>${escapeHtml(b.driver?.full_name || '—')}</td>
+              <td>${escapeHtml(b.car?.model || '—')}<br><span class="muted small">${escapeHtml(b.car?.license_plate || '')}</span></td>
+              <td class="small">${escapeHtml(b.pickup_address || '')} →<br>${escapeHtml(b.destination_address || '')}</td>
+              <td>${Number(b.estimated_price).toFixed(2)} BYN</td>
+              <td>${Number(b.co2_saved).toFixed(2)} кг</td>
+              <td>${statusBadge(b.status)}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table></div>
+      `;
+    } catch (e) {
+      document.getElementById('bookingsTable').innerHTML = '<div class="text-danger">' + e.message + '</div>';
+    }
+  }
+  function statusBadge(s) {
+    if (s === 'active') return '<span class="badge bg-warning">Активна</span>';
+    if (s === 'completed') return '<span class="badge bg-success">Завершена</span>';
+    if (s === 'cancelled') return '<span class="badge bg-secondary">Отменена</span>';
+    return s;
+  }
+
+  // ===== Тарифы =====
+  async function renderTariffs() {
+    const root = document.getElementById('tab-tariffs');
+    root.innerHTML = '<div class="muted">Загрузка…</div>';
+    try {
+      const list = await EcoAPI.get('/api/tariffs');
+      root.innerHTML = `
+        <div class="card">
+          <div class="card-header d-flex justify-content-between">
+            <span>Тарифы</span>
+            <button class="btn btn-sm btn-warning" onclick="EcoAdmin.addTariff()">+ Добавить</button>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive"><table class="table table-striped">
+              <thead><tr><th>#</th><th>Название</th><th>BYN/км</th><th>BYN/мин</th><th>Описание</th><th></th></tr></thead>
+              <tbody>${list.map((t) => `
+                <tr>
+                  <td>${t.id}</td>
+                  <td><input class="form-control form-control-sm" id="tname_${t.id}" value="${escapeHtml(t.name)}"></td>
+                  <td><input type="number" step="0.01" class="form-control form-control-sm" id="tkm_${t.id}" value="${t.price_per_km}"></td>
+                  <td><input type="number" step="0.01" class="form-control form-control-sm" id="tmin_${t.id}" value="${t.price_per_min}"></td>
+                  <td><input class="form-control form-control-sm" id="tdesc_${t.id}" value="${escapeHtml(t.description || '')}"></td>
+                  <td>
+                    <button class="btn btn-sm btn-warning" onclick="EcoAdmin.saveTariff(${t.id})">💾</button>
+                    <button class="btn btn-sm btn-danger" onclick="EcoAdmin.delTariff(${t.id})">×</button>
+                  </td>
+                </tr>`).join('')}</tbody>
+            </table></div>
+          </div>
+        </div>
+      `;
+    } catch (e) {
+      root.innerHTML = '<div class="text-danger">' + e.message + '</div>';
+    }
+  }
+  async function addTariff() {
+    const name = prompt('Название:'); if (!name) return;
+    const km = Number(prompt('BYN/км:', '0.30')) || 0.30;
+    const m = Number(prompt('BYN/мин:', '0.20')) || 0.20;
+    try {
+      await EcoAPI.post('/api/tariffs', { name, price_per_km: km, price_per_min: m });
+      renderTariffs();
+    } catch (e) { alert(e.message); }
+  }
+  async function saveTariff(id) {
+    try {
+      await EcoAPI.put('/api/tariffs/' + id, {
+        name: document.getElementById('tname_' + id).value,
+        price_per_km: Number(document.getElementById('tkm_' + id).value),
+        price_per_min: Number(document.getElementById('tmin_' + id).value),
+        description: document.getElementById('tdesc_' + id).value,
+      });
+      alert('Сохранено');
+    } catch (e) { alert(e.message); }
+  }
+  async function delTariff(id) {
+    if (!confirm('Удалить тариф?')) return;
+    try { await EcoAPI.del('/api/tariffs/' + id); renderTariffs(); } catch (e) { alert(e.message); }
+  }
+
+  // ===== Аналитика =====
+  let chartRoutes = null, chartStatus = null, chartRoles = null, heatMap = null;
+  async function renderAnalytics() {
+    const root = document.getElementById('tab-analytics');
+    root.innerHTML = `
+      <div class="row g-3">
+        <div class="col-md-3"><div class="stat-tile"><div class="label">Машин в парке</div><div class="value" id="stTotalCars">—</div></div></div>
+        <div class="col-md-3"><div class="stat-tile"><div class="label">Активных бронирований</div><div class="value" id="stActive">—</div></div></div>
+        <div class="col-md-3"><div class="stat-tile"><div class="label">Средний SoC</div><div class="value" id="stSoc">—</div></div></div>
+        <div class="col-md-3"><div class="stat-tile"><div class="label">Сэкономлено CO₂</div><div class="value" id="stCo2">—</div></div></div>
+        <div class="col-md-3"><div class="stat-tile"><div class="label">Пользователей</div><div class="value" id="stUsers">—</div></div></div>
+        <div class="col-md-3"><div class="stat-tile"><div class="label">Водителей на смене</div><div class="value" id="stOnShift">—</div></div></div>
+      </div>
+      <div class="row g-3 mt-2">
+        <div class="col-md-6"><div class="card"><div class="card-header">Топ маршрутов</div><div class="card-body"><canvas id="cRoutes" height="200"></canvas></div></div></div>
+        <div class="col-md-3"><div class="card"><div class="card-header">Статусы машин</div><div class="card-body"><canvas id="cStatus" height="220"></canvas></div></div></div>
+        <div class="col-md-3"><div class="card"><div class="card-header">Роли пользователей</div><div class="card-body"><canvas id="cRoles" height="220"></canvas></div></div></div>
+      </div>
+      <div class="card mt-3">
+        <div class="card-header">Тепловая карта подачи</div>
+        <div class="card-body"><div id="heatMapHost" style="height:380px;border-radius:12px"></div></div>
+      </div>
+    `;
+    try {
+      const [stats, routes, cars, heat] = await Promise.all([
+        EcoAPI.get('/api/admin/stats'),
+        EcoAPI.get('/api/admin/popular-routes'),
+        EcoAPI.get('/api/cars?status=&min_soc=0'),
+        EcoAPI.get('/api/admin/heatmap-data'),
+      ]);
+      document.getElementById('stTotalCars').textContent = stats.totalCars;
+      document.getElementById('stActive').textContent = stats.activeBookings;
+      document.getElementById('stSoc').textContent = stats.avgSoc + '%';
+      document.getElementById('stCo2').textContent = stats.totalCo2Saved + ' кг';
+      document.getElementById('stUsers').textContent = stats.totalUsers;
+      document.getElementById('stOnShift').textContent = stats.driversOnShift;
+
+      if (chartRoutes) chartRoutes.destroy();
+      chartRoutes = new Chart(document.getElementById('cRoutes'), {
+        type: 'bar',
+        data: {
+          labels: routes.map((r) => `${(r.pickup_address || '').slice(0, 18)}…`),
+          datasets: [{ label: 'Заказов', data: routes.map((r) => r.count), backgroundColor: '#ffc107' }],
+        },
+      });
+
+      const statusCounts = {};
+      cars.forEach((c) => { statusCounts[c.status] = (statusCounts[c.status] || 0) + 1; });
+      if (chartStatus) chartStatus.destroy();
+      chartStatus = new Chart(document.getElementById('cStatus'), {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(statusCounts),
+          datasets: [{ data: Object.values(statusCounts), backgroundColor: ['#43a047', '#ffc107', '#ef5350', '#90caf9', '#bdbdbd'] }],
+        },
+      });
+
+      if (chartRoles) chartRoles.destroy();
+      chartRoles = new Chart(document.getElementById('cRoles'), {
+        type: 'pie',
+        data: {
+          labels: Object.keys(stats.usersByRole),
+          datasets: [{ data: Object.values(stats.usersByRole), backgroundColor: ['#ffc107', '#43a047', '#1a73e8'] }],
+        },
+      });
+
+      if (heatMap) { heatMap.remove(); heatMap = null; }
+      heatMap = L.map('heatMapHost').setView([53.9006, 27.559], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(heatMap);
+      if (heat.length) L.heatLayer(heat, { radius: 25, blur: 18 }).addTo(heatMap);
+    } catch (e) {
+      root.insertAdjacentHTML('beforeend', '<div class="text-danger">' + e.message + '</div>');
+    }
+  }
+
+  // ===== Чаты =====
+  let activeRoom = null;
+  let chatTimer = null;
+  async function renderChats() {
+    const root = document.getElementById('tab-chats');
+    root.innerHTML = `
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="card"><div class="card-header">Активные чаты</div>
+            <div class="card-body chat-rooms-list" id="roomList">Загрузка…</div></div>
+        </div>
+        <div class="col-md-8">
+          <div class="card"><div class="card-header" id="chatHead">Выберите чат</div>
+            <div class="card-body">
+              <div class="chat-window">
+                <div class="chat-messages" id="chatMessages"><div class="muted">Выберите чат слева</div></div>
+                <form class="chat-input-row" id="chatReplyForm">
+                  <input type="text" class="form-control" id="chatReplyInput" placeholder="Ответить…" disabled autocomplete="off">
+                  <button class="btn btn-warning" disabled id="chatReplyBtn">Отправить</button>
+                </form>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>`;
+    `;
+    document.getElementById('chatReplyForm').addEventListener('submit', sendReply);
+    if (chatTimer) clearInterval(chatTimer);
+    await loadRooms();
+    chatTimer = setInterval(() => {
+      loadRooms();
+      if (activeRoom) loadRoomMessages(activeRoom);
+    }, 5000);
+  }
+  async function loadRooms() {
+    try {
+      const rooms = await EcoAPI.get('/api/chat/rooms');
+      const list = document.getElementById('roomList');
+      if (!list) return;
+      if (!rooms.length) {
+        list.innerHTML = '<div class="muted">Нет активных чатов</div>';
+        return;
+      }
+      list.innerHTML = rooms
+        .map((r) => `
+        <div class="chat-room-card ${activeRoom === r.chat_room ? 'active' : ''}" onclick="EcoAdmin.openRoom('${r.chat_room}')">
+          <div>
+            <strong>${escapeHtml(r.user?.full_name || r.chat_room)}</strong>
+            <div class="muted small">${escapeHtml(r.user?.email || '')} · ${escapeHtml(r.user?.role || '')}</div>
+            <div class="muted small">${escapeHtml((r.last_message?.message || '').slice(0, 50))}</div>
+          </div>
+          ${r.unread_count ? `<span class="badge bg-danger">${r.unread_count}</span>` : ''}
+        </div>`).join('');
+    } catch (e) {}
+  }
+  async function openRoom(room) {
+    activeRoom = room;
+    document.getElementById('chatReplyInput').disabled = false;
+    document.getElementById('chatReplyBtn').disabled = false;
+    await EcoAPI.patch(`/api/chat/rooms/${room}/read`);
+    await loadRoomMessages(room);
+    await loadRooms();
+  }
+  async function loadRoomMessages(room) {
+    const u = EcoAuth.user();
+    try {
+      const list = await EcoAPI.get(`/api/chat/rooms/${room}/messages`);
+      document.getElementById('chatHead').textContent = 'Чат: ' + room;
+      const root = document.getElementById('chatMessages');
+      root.innerHTML = list.map((m) => {
+        const own = m.sender_id === u.id;
+        return `
+          <div class="chat-bubble ${own ? 'own' : 'peer'}">
+            ${escapeHtml(m.message)}
+            <span class="time">${formatTime(m.created_at)}${own ? ' · вы (поддержка)' : ''}</span>
+          </div>`;
+      }).join('');
+      root.scrollTop = root.scrollHeight;
+    } catch (e) {}
+  }
+  async function sendReply(e) {
+    e.preventDefault();
+    if (!activeRoom) return;
+    const input = document.getElementById('chatReplyInput');
+    const msg = input.value.trim();
+    if (!msg) return;
+    input.value = '';
+    try {
+      await EcoAPI.post(`/api/chat/rooms/${activeRoom}/reply`, { message: msg });
+      await loadRoomMessages(activeRoom);
+    } catch (e) { alert(e.message); }
   }
 
-  function renderPopularChart(rows) {
-    const ctx = document.getElementById('popularChart');
-    if (popularChart) popularChart.destroy();
-    popularChart = new Chart(ctx, {
-      type: 'bar',
-      data: {
-        labels: rows.slice(0, 5).map((r) => `${(r.pickup_address || '').slice(0, 20)} → ${(r.destination_address || '').slice(0, 20)}`),
-        datasets: [{ label: 'Поездок', data: rows.slice(0, 5).map((r) => Number(r.count)), backgroundColor: '#00b4d8' }],
-      },
-      options: {
-        plugins: { legend: { labels: { color: '#cbd5e1' } } },
-        scales: { y: { ticks: { color: '#cbd5e1' } }, x: { ticks: { color: '#cbd5e1' } } },
-      },
-    });
-  }
+  window.EcoAdmin = {
+    removeFromShift, removeLowBattery,
+    approveCar, rejectCar, showHealth,
+    addStation, delStation,
+    loadBookings,
+    addTariff, saveTariff, delTariff,
+    openRoom,
+  };
 
-  function renderStatusChart(cars) {
-    const counts = { available: 0, booked: 0, charging: 0, maintenance: 0 };
-    cars.forEach((c) => (counts[c.status] = (counts[c.status] || 0) + 1));
-    const ctx = document.getElementById('statusChart');
-    if (statusChart) statusChart.destroy();
-    statusChart = new Chart(ctx, {
-      type: 'doughnut',
-      data: {
-        labels: ['Доступны', 'Заняты', 'Зарядка', 'Ремонт'],
-        datasets: [
-          {
-            data: [counts.available, counts.booked, counts.charging, counts.maintenance],
-            backgroundColor: ['#198754', '#0dcaf0', '#ffc107', '#6c757d'],
-          },
-        ],
-      },
-      options: { plugins: { legend: { labels: { color: '#cbd5e1' } } } },
-    });
-  }
-
-  function renderHeatmap(points) {
-    if (!heatmap) {
-      heatmap = L.map('heatmap').setView([53.9, 27.56], 12);
-      heatmapTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '© OpenStreetMap, © CartoDB',
-      }).addTo(heatmap);
-    }
-    if (window._heatLayer) heatmap.removeLayer(window._heatLayer);
-    if (points.length) {
-      window._heatLayer = L.heatLayer(points, { radius: 30, blur: 25, maxZoom: 14 }).addTo(heatmap);
-    }
-  }
-
-  // ---------- Универсальное модальное окно ----------
-  function openEditModal(title, fields, onSave) {
-    document.getElementById('editModalTitle').textContent = title;
-    const body = document.getElementById('editModalBody');
-    body.innerHTML = fields
-      .map((f) => {
-        if (f.type === 'select') {
-          const opts = f.options
-            .map((o) => {
-              const v = typeof o === 'object' ? o.value : o;
-              const lab = typeof o === 'object' ? o.label : o;
-              return `<option value="${v}" ${String(v) === String(f.value) ? 'selected' : ''}>${lab}</option>`;
-            })
-            .join('');
-          return `<div class="mb-3"><label class="form-label">${f.label}</label><select class="form-select" data-name="${f.name}">${opts}</select></div>`;
-        }
-        const type = f.type || 'text';
-        const step = f.step ? `step="${f.step}"` : '';
-        const value = f.value !== undefined && f.value !== null ? String(f.value).replace(/"/g, '&quot;') : '';
-        return `<div class="mb-3"><label class="form-label">${f.label}</label><input type="${type}" ${step} class="form-control" data-name="${f.name}" value="${value}" /></div>`;
-      })
-      .join('');
-
-    currentEditContext = { onSave };
-    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('editModal'));
-    modal.show();
-  }
-  async function saveEdit() {
-    if (!currentEditContext) return;
-    const body = {};
-    document.querySelectorAll('#editModalBody [data-name]').forEach((el) => {
-      const name = el.getAttribute('data-name');
-      let v = el.value;
-      if (el.type === 'number') v = v === '' ? null : Number(v);
-      body[name] = v;
-    });
-    const ok = await currentEditContext.onSave(body);
-    if (ok) {
-      bootstrap.Modal.getInstance(document.getElementById('editModal')).hide();
-    }
-  }
-
-  document.addEventListener('DOMContentLoaded', async () => {
-    if (!Auth.isAdmin()) {
-      location.href = '/login.html';
-      return;
-    }
-    await loadTariffsCache();
-    loadFleet();
-
-    document.getElementById('addCarBtn').addEventListener('click', addCar);
-    document.getElementById('addTariffBtn').addEventListener('click', addTariff);
-    document.getElementById('addStationBtn').addEventListener('click', addStation);
-    document.getElementById('reloadBookings').addEventListener('click', loadBookings);
-    document.getElementById('bookingStatusFilter').addEventListener('change', loadBookings);
-    document.getElementById('editModalSave').addEventListener('click', saveEdit);
-
-    // Лениво загружаем содержимое вкладок
-    document.querySelector('[data-bs-target="#tab-bookings"]').addEventListener('click', loadBookings);
-    document.querySelector('[data-bs-target="#tab-tariffs"]').addEventListener('click', loadTariffs);
-    document.querySelector('[data-bs-target="#tab-stations"]').addEventListener('click', loadStations);
-    document.querySelector('[data-bs-target="#tab-analytics"]').addEventListener('click', loadAnalytics);
-  });
+  document.addEventListener('DOMContentLoaded', () => showTab('drivers'));
 })();

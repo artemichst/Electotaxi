@@ -28,8 +28,8 @@ const User = sequelize.define(
       allowNull: true,
     },
     role: {
-      type: DataTypes.ENUM('client', 'admin'),
-      defaultValue: 'client',
+      type: DataTypes.ENUM('passenger', 'driver', 'admin'),
+      defaultValue: 'passenger',
     },
     balance: {
       type: DataTypes.DECIMAL(10, 2),
@@ -38,6 +38,16 @@ const User = sequelize.define(
     total_co2_saved: {
       type: DataTypes.DECIMAL(10, 2),
       defaultValue: 0.0,
+    },
+    driver_license: {
+      type: DataTypes.STRING(50),
+      allowNull: true,
+      comment: 'Номер водительского удостоверения (только для водителей)',
+    },
+    is_on_shift: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+      comment: 'Водитель на смене (только для роли driver)',
     },
     created_at: {
       type: DataTypes.DATE,

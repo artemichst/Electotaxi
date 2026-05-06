@@ -1,170 +1,80 @@
-# EcoTaxi — Электротакси Минска ⚡
+# EcoTaxi — электро-такси Минска (v2)
 
-Веб-приложение для поиска, просмотра и **бронирования электрических автомобилей такси** на интерактивной карте Минска. Реализованы личный кабинет, админ-панель, аналитика, тепловая карта спроса, имитация живого движения машин и PWA-режим.
+Веб-приложение электро-такси с тремя ролями (пассажир / водитель / админ),
+реальной маршрутизацией по дорогам OpenStreetMap (OSRM), интеграцией Nominatim,
+и динамическим ценообразованием.
 
-Сервис показывает водителю/пассажиру актуальный парк электромобилей: уровень заряда (SoC), запас хода, тариф, статус. Машины с зарядом ниже 15% автоматически снимаются с карты и переводятся в `charging`. Бронирование учитывает геокодинг адресов через Nominatim (OSM), маршрутизацию через OSRM, динамическое ценообразование (час пик / ночной тариф / скидка за низкий заряд).
+## Возможности v2
+- Регистрация и авторизация: пассажир / водитель / админ
+- Карта с реальным OSRM-маршрутом (полилиния по дорогам OSM, не прямая)
+- Поиск ближайших такси по адресам подачи/назначения с учётом запаса заряда (20%)
+- Динамические тарифы: ночной (+15%), час пик (+10%), низкий заряд (−20%)
+- Авто-зарядка при SoC<15%, сокрытие машин, не дотягивающих до маршрута
+- Кабинет водителя: регистрация ТС → одобрение админом → выход на смену → заказы → завершение поездки
+- Чат пассажир/водитель ↔ админ (поддержка)
+- Админ-панель: водители, ожидающие одобрения ТС, парк, бронирования, тарифы, ЭЗС, аналитика (Chart.js + Leaflet.heat), inbox чатов
+- Симуляция движения занятой машины по реальной геометрии OSRM
+- Жёлто-белая тема (Я.Такси-стиль) + переключатель тёмной
+- PWA (манифест + service-worker), Docker / docker-compose
 
-Также собирается экологическая статистика: каждое бронирование суммирует сэкономленный CO₂ (`distance_km × 0.12 кг`) на счёт пользователя.
+## Стек
+- Backend: Node.js 18+, Express, Sequelize, MySQL 8, JWT, bcrypt, helmet, rate-limit
+- Frontend: HTML5/CSS3 (Bootstrap 5) + Vanilla ES6, Leaflet + leaflet.heat, Chart.js
+- API: Nominatim (геокодинг), OSRM (`/route/v1/driving?overview=full&geometries=geojson`)
 
----
-
-## 📸 Скриншоты
-
-> Скриншоты появятся после первого запуска. Поместите файлы в `screenshots/` и обновите ссылки.
-
-| Карта | Личный кабинет | Админ-панель |
-|-------|----------------|--------------|
-| ![Карта](screenshots/map.png) | ![Личный кабинет](screenshots/profile.png) | ![Админ](screenshots/admin.png) |
-
----
-
-## 🛠 Технологический стек
-
-| Слой       | Технологии |
-|------------|------------|
-| Backend    | Node.js 18+, Express.js |
-| База данных| MySQL 8.0 + Sequelize ORM |
-| Авторизация| JWT (jsonwebtoken) + bcrypt |
-| Безопасность| helmet, cors, express-rate-limit, express-validator |
-| Frontend   | HTML5, CSS3 (Flexbox/Grid), **Bootstrap 5**, Vanilla JS (ES6+) |
-| Карта      | Leaflet.js + OpenStreetMap (CartoDB Dark) |
-| Тепловая карта | Leaflet.heat |
-| Графики    | Chart.js |
-| Геокодинг  | Nominatim (OSM) |
-| Маршрутизация | OSRM (бесплатное публичное API) |
-| PWA        | manifest.json + service-worker.js |
-| Контейнеризация | Docker + docker-compose |
-
----
-
-## 🚀 Быстрый старт
-
-### Вариант 1. Docker (рекомендуется)
-
+## Запуск через Docker
 ```bash
-git clone https://github.com/artemichst/Electotaxi.git
-cd Electotaxi
 docker compose up --build
+# приложение: http://localhost:3000
 ```
 
-Через ~30 секунд приложение будет доступно на <http://localhost:3000>. Сидер автоматически наполняет БД тестовыми данными при старте контейнера.
-
-### Вариант 2. Локально (без Docker)
-
-Требования: Node.js ≥ 18, MySQL ≥ 8.
-
+## Локальный запуск
 ```bash
-git clone https://github.com/artemichst/Electotaxi.git
-cd Electotaxi
-cp .env.example .env   # отредактируйте параметры подключения к БД
 npm install
-npm run seed           # пересоздаёт БД и заполняет тестовыми данными
+cp .env.example .env  # отредактируйте при необходимости
+# Запустить MySQL отдельно (порт 3306)
+npm run seed
 npm start
 ```
 
-Приложение поднимется на `http://localhost:${PORT:-3000}`.
+## Тестовые аккаунты (после `npm run seed`)
+| Роль                  | Email                | Пароль     |
+|-----------------------|----------------------|------------|
+| Админ                 | admin@ecotaxi.by     | admin123   |
+| Водитель (на смене)   | driver1@ecotaxi.by   | driver123  |
+| Водитель (на смене)   | driver2@ecotaxi.by   | driver123  |
+| Водитель (не на смене)| driver3@ecotaxi.by   | driver123  |
+| Пассажир              | passenger@test.by    | client123  |
+| Пассажир              | passenger2@test.by   | client123  |
+| Пассажир (legacy)     | client@test.by       | client123  |
 
----
+## Карта страниц
+| URL                          | Кому                  |
+|------------------------------|-----------------------|
+| `/login.html`                | все                   |
+| `/register.html`             | все                   |
+| `/index.html`                | пассажир (и гость)    |
+| `/passenger-dashboard.html`  | пассажир              |
+| `/driver-dashboard.html`     | водитель              |
+| `/admin-dashboard.html`      | админ                 |
+| `/chat.html`                 | пассажир/водитель     |
+| `/profile.html`              | роутинг по роли       |
 
-## 👤 Тестовые аккаунты
+## API (выборочно)
+- `POST /api/auth/register` — `{ role: 'passenger'|'driver', driver_license? }`
+- `POST /api/cars/search-nearby` — поиск ближайших по адресам, OSRM с geometry
+- `POST /api/bookings` — бронирование (только passenger), транзакционно
+- `PATCH /api/bookings/:id/complete` — завершить поездку (driver/admin)
+- `/api/driver/*` — `register-vehicle`, `my-vehicle`, `shift-start/end`, `update-location/soc`, `my-bookings`
+- `/api/chat/*` — `send`, `messages`, `rooms`, `rooms/:room/messages|reply|read`
+- `/api/admin/drivers*`, `/api/admin/cars/:id/approve|reject`, `/api/admin/pending-vehicles`,
+  `/api/admin/popular-routes`, `/api/admin/heatmap-data`, `/api/admin/battery-health/:carId`
 
-| Роль   | Email              | Пароль    |
-|--------|--------------------|-----------|
-| Админ  | admin@ecotaxi.by   | admin123  |
-| Клиент | client@test.by     | client123 |
+## Архитектура моделей
+- `User`: role ∈ {passenger, driver, admin}, driver_license, is_on_shift
+- `Car`: driver_id, color, year, vin, is_approved, status ∈ {available, booked, charging, maintenance, off_duty}
+- `Booking`: passenger_id, car_id, driver_id, geometry в pickup_*/destination_*
+- `ChatMessage`: sender_id, receiver_id, chat_room=`user_<id>`, is_read
 
-Под админом вы увидите дополнительный пункт «Админ» в навигации и сможете открыть `/admin.html`.
-
----
-
-## 📚 API-документация
-
-Все эндпоинты префиксированы `/api/`. Защищённые маршруты требуют заголовок `Authorization: Bearer <token>`.
-
-### Авторизация
-| Метод | URL | Описание |
-|-------|-----|----------|
-| POST  | `/api/auth/register` | Регистрация (full_name, email, password, phone) |
-| POST  | `/api/auth/login`    | Вход (email, password) |
-| GET   | `/api/auth/me`       | Текущий пользователь |
-
-### Машины
-| Метод | URL | Описание |
-|-------|-----|----------|
-| GET   | `/api/cars` | Список (фильтры `status`, `min_soc`, `tariff_id`) |
-| GET   | `/api/cars/:id` | Подробности машины + тариф |
-| POST  | `/api/cars` | (admin) Добавить |
-| PUT   | `/api/cars/:id` | (admin) Обновить |
-| DELETE| `/api/cars/:id` | (admin) Удалить |
-
-### Бронирования
-| Метод | URL | Описание |
-|-------|-----|----------|
-| POST  | `/api/bookings` | Создание (геокодинг + OSRM + расчёт цены) |
-| GET   | `/api/bookings/my` | История пользователя |
-| PATCH | `/api/bookings/:id/cancel` | Отмена |
-| PATCH | `/api/bookings/:id/complete` | Завершение поездки |
-| GET   | `/api/bookings/all` | (admin) Все бронирования |
-
-### Тарифы / Станции / Уведомления / Админ-аналитика
-Полный список см. в `server/routes/`. Аналитика: `/api/admin/stats`, `/api/admin/popular-routes`, `/api/admin/energy-report`, `/api/admin/heatmap-data`, `/api/admin/battery-health/:carId`.
-
----
-
-## 🗄 Структура базы данных
-
-```
-users                cars                bookings              charging_stations
-─────                ────                ────────              ─────────────────
-id                   id                  id                    id
-full_name            model               user_id ─────► users  name
-email (UQ)           license_plate (UQ)  car_id  ─────► cars   lat, lon
-password_hash        soc_level           pickup_*              available_slots
-phone                battery_capacity    destination_*         charger_type
-role                 avg_consumption     estimated_*
-balance              battery_health      start/end_time
-total_co2_saved      status              status
-                     lat, lon            start_soc / end_soc
-tariffs              tariff_id ─► tariffs co2_saved
-─────                last_update
-id                                       notifications
-name                                     ─────────────
-price_per_min                            id
-price_per_km                             user_id ─────► users
-description                              type / message / is_read
-```
-
----
-
-## ✨ Ключевые функции
-
-- 🔐 JWT-авторизация, хеширование паролей bcrypt
-- 🗺 Карта Минска с маркерами электрокаров (цвет — по уровню заряда)
-- ⚡ Маркеры зарядных станций
-- 📍 Геокодинг адресов с автодополнением (Nominatim)
-- 🛣 Расчёт маршрута через OSRM с fallback на Haversine
-- 💰 Динамическое ценообразование: ночной тариф +15%, час пик +10%, низкий заряд −20%
-- 🪫 Авто-перевод машин с SoC < 15% в `charging`
-- 🌍 Экологическая статистика (CO₂)
-- 📊 Админ-панель: парк, бронирования, тарифы, станции, аналитика
-- 🔥 Тепловая карта спроса (Leaflet.heat)
-- 📈 Графики Chart.js (SOH батарей, популярные маршруты, статусы)
-- 🚗 Имитация живого движения занятых машин (каждые 5 сек)
-- 📱 PWA: установка на home screen, офлайн-кеш статики
-- 🌗 Переключатель тёмной/светлой темы
-
----
-
-## 🔧 Полезные npm-скрипты
-
-```bash
-npm start    # запуск сервера
-npm run dev  # запуск через nodemon
-npm run seed # пересоздать БД и заполнить тестовыми данными
-```
-
----
-
-## 📝 Лицензия
-
-MIT © 2026 EcoTaxi contributors
+## Лицензия
+MIT (учебный проект).

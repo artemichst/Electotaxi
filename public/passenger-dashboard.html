@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Личный кабинет — EcoTaxi</title>
+  <link rel="manifest" href="/manifest.json">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="navbar-slot"></div>
+
+  <div class="page-container">
+    <div class="row g-3">
+      <div class="col-md-4">
+        <div class="card">
+          <div class="card-header">Профиль</div>
+          <div class="card-body">
+            <div id="profileInfo" class="muted">Загрузка…</div>
+            <hr>
+            <a class="btn btn-warning w-100" href="/index.html">🚖 Заказать такси</a>
+            <a class="btn btn-outline-dark w-100 mt-2" href="/chat.html">💬 Поддержка</a>
+          </div>
+        </div>
+
+        <div class="stat-tile mt-3">
+          <div class="label">🌿 Сэкономлено CO₂</div>
+          <div class="value" id="co2Total">— кг</div>
+          <div class="muted small mt-1">Спасибо, что выбираете электротранспорт!</div>
+        </div>
+      </div>
+
+      <div class="col-md-8">
+        <div class="card">
+          <div class="card-header d-flex justify-content-between">
+            <span>История поездок</span>
+            <span id="bookingsCount" class="muted small"></span>
+          </div>
+          <div class="card-body">
+            <div id="bookingsList">Загрузка…</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+    if (!EcoAuth.requireRole('passenger')) {} else { EcoNavbar.render('profile'); }
+  </script>
+  <script src="/js/passenger.js"></script>
+</body>
+</html>

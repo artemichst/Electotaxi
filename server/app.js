@@ -18,6 +18,8 @@ const tariffsRoutes = require('./routes/tariffs');
 const adminRoutes = require('./routes/admin');
 const notificationsRoutes = require('./routes/notifications');
 const chargingStationsRoutes = require('./routes/chargingStations');
+const driverRoutes = require('./routes/driver');
+const chatRoutes = require('./routes/chat');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -55,6 +57,8 @@ app.use('/api/tariffs', tariffsRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/charging-stations', chargingStationsRoutes);
+app.use('/api/driver', driverRoutes);
+app.use('/api/chat', chatRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, time: new Date().toISOString() });

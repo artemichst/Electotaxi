@@ -26,6 +26,8 @@ function publicUser(user) {
     role: user.role,
     balance: user.balance,
     total_co2_saved: user.total_co2_saved,
+    driver_license: user.driver_license,
+    is_on_shift: user.is_on_shift,
   };
 }
 
@@ -39,6 +41,10 @@ router.post(
       .optional({ nullable: true, checkFalsy: true })
       .matches(/^\+375\d{9}$/)
       .withMessage('Телефон должен быть в формате +375XXXXXXXXX'),
+    body('role')
+      .optional({ nullable: true, checkFalsy: true })
+      .isIn(['passenger', 'driver'])
+      .withMessage('Роль должна быть passenger или driver'),
   ],
   async (req, res, next) => {
     try {
@@ -46,13 +52,25 @@ router.post(
       if (!errors.isEmpty()) {
         return res.status(400).json({ error: errors.array()[0].msg });
       }
-      const { full_name, email, password, phone } = req.body;
+      const { full_name, email, password, phone, role, driver_license } = req.body;
+      // Запрещаем регистрацию админа через API
+      const safeRole = role === 'driver' ? 'driver' : 'passenger';
+      if (safeRole === 'driver' && !driver_license) {
+        return res.status(400).json({ error: 'Укажите номер водительского удостоверения' });
+      }
       const exists = await User.findOne({ where: { email } });
       if (exists) {
         return res.status(409).json({ error: 'Пользователь с таким email уже зарегистрирован' });
       }
       const password_hash = await bcrypt.hash(password, 10);
-      const user = await User.create({ full_name, email, password_hash, phone });
+      const user = await User.create({
+        full_name,
+        email,
+        password_hash,
+        phone,
+        role: safeRole,
+        driver_license: safeRole === 'driver' ? driver_license : null,
+      });
       const token = issueToken(user);
       res.status(201).json({ token, user: publicUser(user) });
     } catch (err) {
@@ -93,5 +111,34 @@ router.post(
 router.get('/me', authMiddleware, (req, res) => {
   res.json({ user: publicUser(req.user) });
 });
+
+router.put(
+  '/profile',
+  authMiddleware,
+  [
+    body('full_name').optional().trim().isLength({ min: 2 }),
+    body('email').optional().isEmail(),
+    body('phone')
+      .optional({ nullable: true, checkFalsy: true })
+      .matches(/^\+375\d{9}$/),
+  ],
+  async (req, res, next) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ error: errors.array()[0].msg });
+      }
+      const { full_name, email, phone } = req.body;
+      const updates = {};
+      if (full_name !== undefined) updates.full_name = full_name;
+      if (email !== undefined) updates.email = email;
+      if (phone !== undefined) updates.phone = phone;
+      await req.user.update(updates);
+      res.json({ user: publicUser(req.user) });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 module.exports = router;

@@ -19,11 +19,12 @@ function haversineKm(lat1, lon1, lat2, lon2) {
 
 /**
  * Расчёт автомаршрута через OSRM.
- * Возвращает { distance_km, duration_min }.
+ * Возвращает { distance_km, duration_min, geometry: [[lat, lon], ...] }.
+ * geometry — массив точек по реальным дорогам (decoded GeoJSON LineString).
  */
 async function calculateRoute(fromLat, fromLon, toLat, toLon) {
   const coords = `${fromLon},${fromLat};${toLon},${toLat}`;
-  const url = `${OSRM_URL}/${coords}?overview=false`;
+  const url = `${OSRM_URL}/${coords}?overview=full&geometries=geojson`;
   try {
     const res = await fetch(url, { timeout: 10000 });
     if (!res.ok) throw new Error('OSRM HTTP ' + res.status);
@@ -32,16 +33,30 @@ async function calculateRoute(fromLat, fromLon, toLat, toLon) {
       throw new Error('Маршрут не найден');
     }
     const route = data.routes[0];
+    const geom = route.geometry && Array.isArray(route.geometry.coordinates)
+      ? route.geometry.coordinates.map(([lon, lat]) => [lat, lon])
+      : [
+          [fromLat, fromLon],
+          [toLat, toLon],
+        ];
     return {
       distance_km: Math.round((route.distance / 1000) * 100) / 100,
       duration_min: Math.round(route.duration / 60),
+      geometry: geom,
     };
   } catch (err) {
     console.warn('[OSRM] Ошибка, использую Haversine:', err.message);
     const distance_km = Math.round(haversineKm(fromLat, fromLon, toLat, toLon) * 100) / 100;
     // примерная скорость 35 км/ч в городе
     const duration_min = Math.max(1, Math.round((distance_km / 35) * 60));
-    return { distance_km, duration_min };
+    return {
+      distance_km,
+      duration_min,
+      geometry: [
+        [fromLat, fromLon],
+        [toLat, toLon],
+      ],
+    };
   }
 }
 

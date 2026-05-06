@@ -9,6 +9,11 @@ const Car = sequelize.define(
       autoIncrement: true,
       primaryKey: true,
     },
+    driver_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      comment: 'ID водителя-владельца',
+    },
     model: {
       type: DataTypes.STRING(50),
       allowNull: false,
@@ -17,6 +22,18 @@ const Car = sequelize.define(
       type: DataTypes.STRING(15),
       allowNull: false,
       unique: true,
+    },
+    color: {
+      type: DataTypes.STRING(30),
+      allowNull: true,
+    },
+    year: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
+    vin: {
+      type: DataTypes.STRING(17),
+      allowNull: true,
     },
     soc_level: {
       type: DataTypes.TINYINT.UNSIGNED,
@@ -43,8 +60,13 @@ const Car = sequelize.define(
       comment: 'SOH 0-100%',
     },
     status: {
-      type: DataTypes.ENUM('available', 'booked', 'charging', 'maintenance'),
-      defaultValue: 'available',
+      type: DataTypes.ENUM('available', 'booked', 'charging', 'maintenance', 'off_duty'),
+      defaultValue: 'off_duty',
+    },
+    is_approved: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+      comment: 'Одобрено ли администратором',
     },
     lat: {
       type: DataTypes.DECIMAL(10, 8),

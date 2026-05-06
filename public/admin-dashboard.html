@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Админ-панель — EcoTaxi</title>
+  <link rel="manifest" href="/manifest.json">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="navbar-slot"></div>
+
+  <div class="page-container">
+    <h4 class="mb-3">⚙️ Админ-панель</h4>
+    <ul class="nav nav-tabs mb-3" id="adminTabs">
+      <li class="nav-item"><button class="nav-link active" data-tab="drivers">Водители</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="fleet">Парк/ТС</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="stations">ЭЗС</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="bookings">Бронирования</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="tariffs">Тарифы</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="analytics">Аналитика</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="chats">Чаты</button></li>
+    </ul>
+
+    <div id="tab-drivers"></div>
+    <div id="tab-fleet" style="display:none"></div>
+    <div id="tab-stations" style="display:none"></div>
+    <div id="tab-bookings" style="display:none"></div>
+    <div id="tab-tariffs" style="display:none"></div>
+    <div id="tab-analytics" style="display:none"></div>
+    <div id="tab-chats" style="display:none"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+    if (!EcoAuth.requireRole('admin')) {} else { EcoNavbar.render('admin'); }
+  </script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

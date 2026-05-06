@@ -9,13 +9,19 @@ const Booking = sequelize.define(
       autoIncrement: true,
       primaryKey: true,
     },
-    user_id: {
+    passenger_id: {
       type: DataTypes.INTEGER,
       allowNull: false,
+      comment: 'ID пассажира',
     },
     car_id: {
       type: DataTypes.INTEGER,
       allowNull: false,
+    },
+    driver_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      comment: 'ID водителя',
     },
     pickup_address: {
       type: DataTypes.STRING(255),

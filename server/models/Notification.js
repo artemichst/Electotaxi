@@ -17,8 +17,13 @@ const Notification = sequelize.define(
       type: DataTypes.ENUM(
         'booking_confirmed',
         'booking_cancelled',
+        'booking_new',
         'low_balance',
         'low_battery_alert',
+        'off_duty',
+        'vehicle_approved',
+        'vehicle_rejected',
+        'chat_message',
         'system'
       ),
       defaultValue: 'system',

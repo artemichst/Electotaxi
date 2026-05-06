@@ -20,6 +20,17 @@ router.get('/', authMiddleware, async (req, res, next) => {
   }
 });
 
+router.get('/unread-count', authMiddleware, async (req, res, next) => {
+  try {
+    const count = await Notification.count({
+      where: { user_id: req.user.id, is_read: false },
+    });
+    res.json({ count });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.patch('/:id/read', authMiddleware, async (req, res, next) => {
   try {
     const item = await Notification.findByPk(req.params.id);
@@ -29,6 +40,18 @@ router.patch('/:id/read', authMiddleware, async (req, res, next) => {
     }
     await item.update({ is_read: true });
     res.json(item);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/read-all', authMiddleware, async (req, res, next) => {
+  try {
+    const [count] = await Notification.update(
+      { is_read: true },
+      { where: { user_id: req.user.id, is_read: false } }
+    );
+    res.json({ ok: true, count });
   } catch (err) {
     next(err);
   }
