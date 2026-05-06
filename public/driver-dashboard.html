@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Кабинет водителя — EcoTaxi</title>
+  <link rel="manifest" href="/manifest.json">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="navbar-slot"></div>
+
+  <div class="page-container">
+    <h4 class="mb-3" id="driverGreet">Кабинет водителя</h4>
+
+    <ul class="nav nav-tabs mb-3" id="driverTabs">
+      <li class="nav-item"><button class="nav-link active" data-tab="vehicle">Моё ТС</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="shift">Смена</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="orders">Мои заказы</button></li>
+    </ul>
+
+    <!-- TAB: vehicle -->
+    <div id="tab-vehicle">
+      <div class="card">
+        <div class="card-header">Моё транспортное средство</div>
+        <div class="card-body" id="vehicleBody">Загрузка…</div>
+      </div>
+      <div class="card mt-3" id="registerCarCard" style="display:none">
+        <div class="card-header">Регистрация ТС</div>
+        <div class="card-body">
+          <form id="registerCarForm" class="row g-2">
+            <div class="col-md-6">
+              <label class="form-label">Модель</label>
+              <input class="form-control" id="car_model" placeholder="Tesla Model 3" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Госномер</label>
+              <input class="form-control" id="car_plate" placeholder="1234 AB-7" required>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">Цвет</label>
+              <input class="form-control" id="car_color" placeholder="белый">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">Год</label>
+              <input class="form-control" id="car_year" type="number" min="2010" max="2099" placeholder="2023">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">VIN</label>
+              <input class="form-control" id="car_vin" maxlength="17">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Ёмкость батареи, кВт·ч</label>
+              <input class="form-control" id="car_capacity" type="number" step="0.1" value="60">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Расход, кВт·ч/км</label>
+              <input class="form-control" id="car_consumption" type="number" step="0.01" value="0.18">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Тариф</label>
+              <select class="form-select" id="car_tariff"></select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Широта (lat)</label>
+              <input class="form-control" id="car_lat" type="number" step="0.000001" value="53.9006">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Долгота (lon)</label>
+              <input class="form-control" id="car_lon" type="number" step="0.000001" value="27.559">
+            </div>
+            <div class="col-12">
+              <small class="muted">📍 Кликните на карту ниже, чтобы выбрать координаты</small>
+              <div id="pickerMap" style="height:280px;border-radius:12px;border:1px solid var(--border);margin-top:6px;"></div>
+            </div>
+            <div class="col-12">
+              <button class="btn btn-warning">Зарегистрировать ТС</button>
+              <span id="regCarErr" class="text-danger small ms-3"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: shift -->
+    <div id="tab-shift" style="display:none">
+      <div class="card">
+        <div class="card-header">Смена и местоположение</div>
+        <div class="card-body" id="shiftBody">Загрузка…</div>
+      </div>
+    </div>
+
+    <!-- TAB: orders -->
+    <div id="tab-orders" style="display:none">
+      <div class="card">
+        <div class="card-header">Мои заказы</div>
+        <div class="card-body" id="ordersBody">Загрузка…</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+    if (!EcoAuth.requireRole('driver')) {} else { EcoNavbar.render('driver'); }
+  </script>
+  <script src="/js/driver.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>EcoTaxi — Профиль</title>
+</head>
+<body>
+  <script>
+    // Маршрут по роли
+    try {
+      const u = JSON.parse(localStorage.getItem('ecotaxi.user') || 'null');
+      if (u && u.role === 'admin') window.location.replace('/admin-dashboard.html');
+      else if (u && u.role === 'driver') window.location.replace('/driver-dashboard.html');
+      else window.location.replace('/passenger-dashboard.html');
+    } catch (e) {
+      window.location.replace('/login.html');
+    }
+  </script>
+</body>
+</html>

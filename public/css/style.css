@@ -1,0 +1,647 @@
+/* ========== EcoTaxi v2 — Yellow/White (Я.Такси-style) + dark toggle ========== */
+
+:root,
+[data-theme='light'] {
+  --primary: #ffc107;
+  --primary-hover: #ffb000;
+  --primary-text: #1a1a1a;
+  --bg: #ffffff;
+  --bg-soft: #f7f7f9;
+  --bg-elevated: #ffffff;
+  --border: #e3e3e7;
+  --border-strong: #cccccc;
+  --text: #1a1a1a;
+  --text-muted: #5d6168;
+  --link: #b18500;
+  --success: #2e7d32;
+  --warning: #ed8b00;
+  --danger: #c62828;
+  --info: #2962ff;
+  --chip-bg: #fff8d8;
+  --chip-text: #6a4f00;
+  --shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  --radius: 12px;
+}
+
+[data-theme='dark'] {
+  --primary: #ffc107;
+  --primary-hover: #ffb000;
+  --primary-text: #1a1a1a;
+  --bg: #1a1a1a;
+  --bg-soft: #232326;
+  --bg-elevated: #2a2a2e;
+  --border: #3a3a3f;
+  --border-strong: #4d4d54;
+  --text: #f4f4f6;
+  --text-muted: #b3b6bd;
+  --link: #ffd450;
+  --success: #4caf50;
+  --warning: #ffb300;
+  --danger: #ef5350;
+  --info: #4fc3f7;
+  --chip-bg: #3a3411;
+  --chip-text: #ffd95a;
+  --shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --radius: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Noto Sans', sans-serif;
+}
+
+a {
+  color: var(--link);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+/* ===== Navbar ===== */
+.navbar {
+  background: var(--primary) !important;
+  border-bottom: 1px solid var(--primary-hover);
+  padding: 0.6rem 1rem;
+}
+.navbar .navbar-brand,
+.navbar .nav-link {
+  color: var(--primary-text) !important;
+  font-weight: 600;
+}
+.navbar .nav-link:hover {
+  color: #000 !important;
+}
+.navbar .navbar-text {
+  color: var(--primary-text);
+}
+.navbar .badge {
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+/* ===== Buttons ===== */
+.btn-primary,
+.btn-warning {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+.btn-primary:hover,
+.btn-warning:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: var(--primary-text);
+}
+.btn-outline-primary {
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+[data-theme='dark'] .btn-outline-primary {
+  color: var(--primary);
+}
+.btn-outline-primary:hover {
+  background: var(--primary);
+  color: var(--primary-text);
+}
+
+.btn-secondary {
+  background: var(--bg-soft);
+  border-color: var(--border);
+  color: var(--text);
+}
+.btn-secondary:hover {
+  background: var(--border);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+.btn-success {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.btn-sm {
+  padding: 0.25rem 0.55rem;
+  font-size: 0.85rem;
+}
+
+/* ===== Cards ===== */
+.card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+.card-header {
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+  border-top-left-radius: var(--radius);
+  border-top-right-radius: var(--radius);
+}
+.card-body {
+  color: var(--text);
+}
+
+/* ===== Forms ===== */
+.form-control,
+.form-select {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 0.2rem rgba(255, 193, 7, 0.25);
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+.form-label {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* ===== Tables ===== */
+.table {
+  color: var(--text);
+  background: var(--bg-elevated);
+}
+.table thead {
+  background: var(--primary);
+  color: var(--primary-text);
+}
+.table thead th {
+  border-bottom: 2px solid var(--primary-hover);
+  background: var(--primary);
+  color: var(--primary-text);
+}
+.table-hover tbody tr:hover {
+  background: var(--chip-bg) !important;
+  color: var(--text) !important;
+}
+[data-theme='dark'] .table-striped > tbody > tr:nth-of-type(odd) > * {
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+}
+[data-theme='dark'] .table-striped > tbody > tr:nth-of-type(even) > * {
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+/* ===== Tabs ===== */
+.nav-tabs {
+  border-bottom: 1px solid var(--border);
+}
+.nav-tabs .nav-link {
+  color: var(--text-muted);
+  border: none;
+  font-weight: 500;
+}
+.nav-tabs .nav-link.active {
+  color: var(--primary-text);
+  background: var(--primary);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+/* ===== Badges ===== */
+.badge {
+  font-weight: 600;
+  padding: 0.4em 0.65em;
+}
+.badge.bg-warning {
+  background: var(--primary) !important;
+  color: var(--primary-text);
+}
+.badge.bg-success {
+  background: var(--success) !important;
+}
+.badge.bg-danger {
+  background: var(--danger) !important;
+}
+.badge.bg-secondary {
+  background: var(--text-muted) !important;
+}
+.badge.bg-info {
+  background: var(--info) !important;
+  color: #fff;
+}
+
+/* ===== Alerts ===== */
+.alert {
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+.alert-warning {
+  background: var(--chip-bg);
+  color: var(--chip-text);
+  border-color: rgba(255, 193, 7, 0.4);
+}
+
+/* ===== Pages ===== */
+.page-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+/* ===== Map ===== */
+#map,
+.map-container {
+  height: 65vh;
+  min-height: 480px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.leaflet-popup-content-wrapper {
+  background: var(--bg-elevated);
+  color: var(--text);
+  border-radius: var(--radius);
+}
+.leaflet-popup-tip {
+  background: var(--bg-elevated);
+}
+
+/* ===== Sidebar layout (passenger map) ===== */
+.app-grid {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  gap: 1rem;
+  height: calc(100vh - 80px);
+}
+@media (max-width: 992px) {
+  .app-grid {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+}
+.app-sidebar {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  box-shadow: var(--shadow);
+  overflow-y: auto;
+}
+.app-map-pane {
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  min-height: 60vh;
+}
+.app-map-pane #map {
+  height: 100%;
+  min-height: 60vh;
+  border-radius: var(--radius);
+}
+
+/* ===== SoC bar ===== */
+.soc-bar {
+  position: relative;
+  height: 10px;
+  width: 100%;
+  background: var(--bg-soft);
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.soc-bar-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, #ef5350, #ffc107 50%, #43a047);
+  transition: width 0.4s ease;
+}
+.soc-bar-text {
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* ===== Taxi result card ===== */
+.taxi-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 0.6rem;
+  cursor: pointer;
+  transition: border 0.2s, box-shadow 0.2s;
+}
+.taxi-card:hover {
+  border-color: var(--primary);
+  box-shadow: 0 2px 12px rgba(255, 193, 7, 0.25);
+}
+.taxi-card.selected {
+  border: 2px solid var(--primary);
+  background: var(--chip-bg);
+}
+.taxi-card .head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.25rem;
+}
+.taxi-card .head .model {
+  font-weight: 600;
+}
+.taxi-card .head .price {
+  font-weight: 700;
+  color: var(--primary-text);
+  background: var(--primary);
+  padding: 2px 10px;
+  border-radius: 16px;
+}
+.taxi-card .meta {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.taxi-card .rules {
+  margin-top: 0.3rem;
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+.taxi-card .rules .chip {
+  background: var(--chip-bg);
+  color: var(--chip-text);
+  border-radius: 12px;
+  padding: 1px 8px;
+  font-size: 0.75rem;
+}
+
+/* ===== Theme toggle button ===== */
+.theme-toggle-btn {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.theme-toggle-btn:hover {
+  background: var(--bg-soft);
+}
+
+/* ===== Notifications ===== */
+.notification-item {
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--primary);
+  background: var(--bg-soft);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  margin-bottom: 0.5rem;
+}
+.notification-item.unread {
+  background: var(--chip-bg);
+  font-weight: 500;
+}
+.notification-item .time {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* ===== Chat ===== */
+.chat-window {
+  display: flex;
+  flex-direction: column;
+  height: 65vh;
+  min-height: 420px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.chat-bubble {
+  max-width: 75%;
+  padding: 0.55rem 0.85rem;
+  border-radius: 18px;
+  background: var(--bg-soft);
+  color: var(--text);
+  word-break: break-word;
+}
+.chat-bubble.own {
+  align-self: flex-end;
+  background: var(--primary);
+  color: var(--primary-text);
+  border-bottom-right-radius: 4px;
+}
+.chat-bubble.peer {
+  align-self: flex-start;
+  background: var(--bg-soft);
+  color: var(--text);
+  border-bottom-left-radius: 4px;
+}
+.chat-bubble .time {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-top: 0.15rem;
+  text-align: right;
+}
+.chat-input-row {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+.chat-input-row .form-control {
+  flex: 1;
+}
+
+.chat-rooms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 65vh;
+  overflow-y: auto;
+}
+.chat-room-card {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.chat-room-card:hover {
+  border-color: var(--primary);
+}
+.chat-room-card.active {
+  border: 2px solid var(--primary);
+  background: var(--chip-bg);
+}
+
+/* ===== Filter row ===== */
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+  margin-bottom: 0.75rem;
+}
+.filter-row .form-label {
+  margin-bottom: 0.15rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* ===== Stat tile ===== */
+.stat-tile {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.9rem 1.1rem;
+  box-shadow: var(--shadow);
+}
+.stat-tile .label {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.stat-tile .value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* ===== Hero on auth pages ===== */
+.auth-card {
+  max-width: 460px;
+  margin: 4rem auto;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 2rem;
+}
+.auth-card h2 {
+  text-align: center;
+  margin-bottom: 1rem;
+  color: var(--text);
+}
+.auth-card .brand {
+  text-align: center;
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+.auth-card .brand .dot {
+  color: var(--primary);
+}
+
+/* ===== Notif bell ===== */
+.notif-bell-wrap {
+  position: relative;
+  display: inline-block;
+}
+.notif-bell-wrap .badge-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: var(--danger);
+  color: #fff;
+  border-radius: 10px;
+  padding: 0 5px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  display: none;
+}
+.notif-bell-wrap .badge-count.show {
+  display: inline-block;
+}
+
+/* Map markers — coloured by SoC */
+.car-marker {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.3);
+}
+.car-marker.green {
+  background: #43a047;
+}
+.car-marker.yellow {
+  background: #ffc107;
+}
+.car-marker.red {
+  background: #ef5350;
+}
+
+/* ===== Heatmap legend ===== */
+.heat-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* ===== Misc ===== */
+.muted {
+  color: var(--text-muted);
+}
+.text-primary,
+.text-warning {
+  color: var(--primary-text) !important;
+}
+.bg-light {
+  background: var(--bg-soft) !important;
+  color: var(--text);
+}
+
+hr {
+  border-color: var(--border);
+}
+
+/* For old class name compatibility */
+.bg-warning {
+  background: var(--primary) !important;
+  color: var(--primary-text) !important;
+}
+
+/* ===== Scrollbars ===== */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-soft);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary);
+}
